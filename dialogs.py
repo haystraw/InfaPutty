@@ -1,12 +1,16 @@
 """Add / Edit connection dialog and Settings dialog."""
 
+import json
+import os
+
 from PySide6.QtWidgets import (
     QDialog, QFormLayout, QLineEdit, QSpinBox, QComboBox,
     QDialogButtonBox, QFileDialog, QPushButton, QHBoxLayout,
     QWidget, QLabel, QGroupBox, QVBoxLayout, QCheckBox, QPlainTextEdit,
+    QMessageBox,
 )
 from PySide6.QtCore import Qt
-from models import Connection, ConnectionDefaults, AppConfig, get_password, store_password, delete_password
+from models import Connection, ConnectionDefaults, AppConfig, get_password, store_password, delete_password, DBEAVER_DEFAULT
 
 
 class ConnectionDialog(QDialog):
@@ -193,30 +197,37 @@ class SettingsDialog(QDialog):
         winscp_row = self._browse_row(self._winscp_path, "Locate WinSCP.exe")
         layout.addRow("WinSCP.exe path:", winscp_row)
 
+        self._dbeaver_path = QLineEdit(self._cfg.dbeaver_path)
+        self._dbeaver_path.setPlaceholderText(DBEAVER_DEFAULT)
+        dbeaver_row = self._browse_row(self._dbeaver_path, "Locate DBeaver data-sources.json",
+                                       filter="JSON Files (*.json);;All Files (*)")
+        layout.addRow("DBeaver data-sources.json:", dbeaver_row)
+
         btns = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         btns.accepted.connect(self._accept)
         btns.rejected.connect(self.reject)
         layout.addRow(btns)
 
-    def _browse_row(self, line_edit: QLineEdit, title: str) -> QWidget:
+    def _browse_row(self, line_edit: QLineEdit, title: str, filter: str = "Executables (*.exe)") -> QWidget:
         row = QWidget()
         rl = QHBoxLayout(row)
         rl.setContentsMargins(0, 0, 0, 0)
         rl.addWidget(line_edit)
         btn = QPushButton("Browse…")
         btn.setFixedWidth(80)
-        btn.clicked.connect(lambda: self._browse_exe(line_edit, title))
+        btn.clicked.connect(lambda: self._browse_file(line_edit, title, filter))
         rl.addWidget(btn)
         return row
 
-    def _browse_exe(self, line_edit: QLineEdit, title: str):
-        path, _ = QFileDialog.getOpenFileName(self, title, "", "Executables (*.exe)")
+    def _browse_file(self, line_edit: QLineEdit, title: str, filter: str):
+        path, _ = QFileDialog.getOpenFileName(self, title, "", filter)
         if path:
             line_edit.setText(path)
 
     def _accept(self):
         self._cfg.putty_path = self._putty_path.text().strip()
         self._cfg.winscp_path = self._winscp_path.text().strip()
+        self._cfg.dbeaver_path = self._dbeaver_path.text().strip()
         self.accept()
 
 
@@ -352,6 +363,42 @@ def _parse_ops_web_text(text: str) -> list[tuple[str, str]]:
     return entries
 
 
+def _update_dbeaver_connections(entries: list[tuple[str, str]], region: str, path: str) -> tuple[int, list[str]]:
+    """Update DBeaver data-sources.json host fields for matching folder names.
+
+    For each (ip, short_name) entry, find all DBeaver connections whose folder
+    matches short_name and update their host + url to the new EC2 FQDN.
+    Returns (count_updated, list_of_warning_messages).
+    """
+    if not os.path.exists(path):
+        return 0, [f"DBeaver data-sources.json not found:\n{path}"]
+
+    with open(path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    connections = data.get("connections", {})
+    updated = 0
+
+    for ip, short_name in entries:
+        new_host = _ip_to_ec2_hostname(ip, region)
+        for conn_data in connections.values():
+            if conn_data.get("folder") != short_name:
+                continue
+            cfg_block = conn_data.get("configuration", {})
+            old_host = cfg_block.get("host", "")
+            if not old_host or old_host == new_host:
+                continue
+            cfg_block["host"] = new_host
+            if "url" in cfg_block:
+                cfg_block["url"] = cfg_block["url"].replace(old_host, new_host)
+            updated += 1
+
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent="\t", ensure_ascii=False)
+
+    return updated, []
+
+
 class OpsWebConnectionsDialog(QDialog):
     """Paste an IP/hostname mapping and bulk-create or update SSH connections."""
 
@@ -360,6 +407,7 @@ class OpsWebConnectionsDialog(QDialog):
         self._cfg = cfg
         self.created = 0
         self.updated = 0
+        self.dbeaver_updated = 0
         self.setWindowTitle("Create Ops Web Connections")
         self.setMinimumSize(560, 420)
         self._build_ui()
@@ -397,6 +445,22 @@ class OpsWebConnectionsDialog(QDialog):
         else:
             self._group.setEditText("Ops Web")
         fl.addRow("Group:", self._group)
+
+        self._dbeaver_chk = QCheckBox("Also update DBeaver connections")
+        dbeaver_path = cfg.dbeaver_path.strip() if cfg.dbeaver_path else ""
+        dbeaver_available = bool(dbeaver_path) and os.path.exists(dbeaver_path)
+        self._dbeaver_chk.setChecked(dbeaver_available)
+        self._dbeaver_chk.setEnabled(dbeaver_available)
+        if dbeaver_available:
+            self._dbeaver_chk.setToolTip(
+                "For each entry, find all DBeaver connections in the folder matching\n"
+                "the short hostname and update their host to the new EC2 FQDN."
+            )
+        elif not dbeaver_path:
+            self._dbeaver_chk.setToolTip("No DBeaver config path set — configure it in File → Settings.")
+        else:
+            self._dbeaver_chk.setToolTip(f"File not found:\n{dbeaver_path}")
+        fl.addRow("", self._dbeaver_chk)
 
         layout.addWidget(options)
 
@@ -466,5 +530,11 @@ class OpsWebConnectionsDialog(QDialog):
                 )
                 self._cfg.connections.append(c)
                 self.created += 1
+
+        if self._dbeaver_chk.isChecked():
+            count, warnings = _update_dbeaver_connections(entries, region, self._cfg.dbeaver_path)
+            self.dbeaver_updated = count
+            if warnings:
+                QMessageBox.warning(self, "DBeaver Update", "\n".join(warnings))
 
         self.accept()

@@ -50,3 +50,6 @@ coll = COLLECT(
     upx_exclude=[],
     name='InfaPutty',
 )
+
+import shutil, os
+shutil.copy('README.md', os.path.join(DISTPATH, 'InfaPutty', 'README.md'))

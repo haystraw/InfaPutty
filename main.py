@@ -349,10 +349,10 @@ class MainWindow(QMainWindow):
         if dlg.exec():
             save_data(self._cfg)
             self._sidebar.refresh()
-            QMessageBox.information(
-                self, "Ops Web Connections",
-                f"Done — {dlg.created} connection(s) created, {dlg.updated} updated.",
-            )
+            parts = [f"{dlg.created} connection(s) created, {dlg.updated} updated"]
+            if dlg.dbeaver_updated:
+                parts.append(f"{dlg.dbeaver_updated} DBeaver connection(s) updated")
+            QMessageBox.information(self, "Ops Web Connections", "Done — " + ", ".join(parts) + ".")
 
     def _tab_context_menu(self, pos):
         from PySide6.QtWidgets import QMenu

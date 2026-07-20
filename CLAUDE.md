@@ -34,7 +34,8 @@ A tabbed PuTTY session manager built with Python and PySide6. Embeds live PuTTY 
 - **Transfer files** — right-click any connection (sidebar) or session tab → Transfer files (WinSCP)
 - **Connection groups** — connections organized into collapsible folder groups with a search bar
 - **Connection defaults** — set default port, username, group, auth type, PPK once (File → Connection defaults)
-- **Ops Web bulk import** — File → Create Ops Web Connections: paste an IP/hostname list, choose AWS region, bulk-creates `ec2-X-X-X-X.<region>.compute.amazonaws.com` connections
+- **Ops Web bulk import** — File → Create Ops Web Connections: paste an IP/hostname list, choose AWS region, bulk-creates `ec2-X-X-X-X.<region>.compute.amazonaws.com` connections; optional checkbox also updates DBeaver connections whose folder name matches the short hostname
+- **DBeaver sync** — `_update_dbeaver_connections()` in `dialogs.py` reads `data-sources.json`, finds connections by `folder` field matching the short hostname, and replaces `configuration.host` and `configuration.url` with the new EC2 FQDN
 - **Dark theme** — Catppuccin Mocha-inspired stylesheet
 
 ## Executable Paths
@@ -42,6 +43,7 @@ A tabbed PuTTY session manager built with Python and PySide6. Embeds live PuTTY 
 Configured in **File → Settings**:
 - `putty.exe` — default: `C:\Toolbox\Putty\putty.exe`
 - `WinSCP.exe` — default: `C:\Program Files (x86)\WinSCP\WinSCP.exe`
+- `data-sources.json` — DBeaver config; default: `%APPDATA%\DBeaverData\workspace6\General\.dbeaver\data-sources.json`; clear to disable the DBeaver sync checkbox in Ops Web
 
 ## Building
 

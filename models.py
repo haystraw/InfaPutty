@@ -10,6 +10,9 @@ DATA_FILE = os.path.join(os.path.dirname(__file__), "connections.json")
 KEYRING_SERVICE = "InfaPutty"
 PUTTY_DEFAULT = r"C:\Toolbox\Putty\putty.exe"
 WINSCP_DEFAULT = r"C:\Program Files (x86)\WinSCP\WinSCP.exe"
+DBEAVER_DEFAULT = os.path.expandvars(
+    r"%APPDATA%\DBeaverData\workspace6\General\.dbeaver\data-sources.json"
+)
 
 
 @dataclass
@@ -39,6 +42,7 @@ class ConnectionDefaults:
 class AppConfig:
     putty_path: str = PUTTY_DEFAULT
     winscp_path: str = WINSCP_DEFAULT
+    dbeaver_path: str = DBEAVER_DEFAULT
     groups: list = field(default_factory=lambda: ["Default"])
     connections: list = field(default_factory=list)
     defaults: ConnectionDefaults = field(default_factory=ConnectionDefaults)
@@ -53,6 +57,7 @@ def load_data() -> AppConfig:
     cfg = AppConfig(
         putty_path=raw.get("putty_path", PUTTY_DEFAULT),
         winscp_path=raw.get("winscp_path", WINSCP_DEFAULT),
+        dbeaver_path=raw.get("dbeaver_path", DBEAVER_DEFAULT),
         groups=raw.get("groups", ["Default"]),
         defaults=ConnectionDefaults(**defaults_raw) if defaults_raw else ConnectionDefaults(),
     )
@@ -65,6 +70,7 @@ def save_data(cfg: AppConfig) -> None:
     raw = {
         "putty_path": cfg.putty_path,
         "winscp_path": cfg.winscp_path,
+        "dbeaver_path": cfg.dbeaver_path,
         "groups": cfg.groups,
         "defaults": asdict(cfg.defaults),
         "connections": [asdict(c) for c in cfg.connections],
