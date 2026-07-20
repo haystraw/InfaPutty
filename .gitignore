@@ -1,5 +1,6 @@
 # PyInstaller build artifacts
 build/
+dist/
 # Root-level EXE and support folder (created when pyinstaller is run without the spec)
 InfaPutty.exe
 _internal/
