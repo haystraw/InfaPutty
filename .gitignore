@@ -1,0 +1,18 @@
+# PyInstaller build artifacts
+build/
+# Root-level EXE and support folder (created when pyinstaller is run without the spec)
+InfaPutty.exe
+_internal/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Runtime data (contains personal connection info)
+connections.json
+
+
+# VS Code
+.vscode/
