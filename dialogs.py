@@ -203,6 +203,17 @@ class SettingsDialog(QDialog):
                                        filter="JSON Files (*.json);;All Files (*)")
         layout.addRow("DBeaver data-sources.json:", dbeaver_row)
 
+        self._ops_web_group = QComboBox()
+        self._ops_web_group.setEditable(True)
+        self._ops_web_group.addItems(self._cfg.groups)
+        current = self._cfg.ops_web_group
+        idx = self._ops_web_group.findText(current)
+        if idx >= 0:
+            self._ops_web_group.setCurrentIndex(idx)
+        else:
+            self._ops_web_group.setEditText(current)
+        layout.addRow("Ops Web default group:", self._ops_web_group)
+
         btns = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         btns.accepted.connect(self._accept)
         btns.rejected.connect(self.reject)
@@ -228,6 +239,7 @@ class SettingsDialog(QDialog):
         self._cfg.putty_path = self._putty_path.text().strip()
         self._cfg.winscp_path = self._winscp_path.text().strip()
         self._cfg.dbeaver_path = self._dbeaver_path.text().strip()
+        self._cfg.ops_web_group = self._ops_web_group.currentText().strip() or "Ops Web"
         self.accept()
 
 
@@ -438,16 +450,16 @@ class OpsWebConnectionsDialog(QDialog):
         self._group = QComboBox()
         self._group.setEditable(True)
         self._group.addItems(self._cfg.groups)
-        # Default to "Ops Web" group
-        ops_idx = self._group.findText("Ops Web")
+        default_group = self._cfg.ops_web_group
+        ops_idx = self._group.findText(default_group)
         if ops_idx >= 0:
             self._group.setCurrentIndex(ops_idx)
         else:
-            self._group.setEditText("Ops Web")
+            self._group.setEditText(default_group)
         fl.addRow("Group:", self._group)
 
         self._dbeaver_chk = QCheckBox("Also update DBeaver connections")
-        dbeaver_path = cfg.dbeaver_path.strip() if cfg.dbeaver_path else ""
+        dbeaver_path = self._cfg.dbeaver_path.strip() if self._cfg.dbeaver_path else ""
         dbeaver_available = bool(dbeaver_path) and os.path.exists(dbeaver_path)
         self._dbeaver_chk.setChecked(dbeaver_available)
         self._dbeaver_chk.setEnabled(dbeaver_available)
@@ -498,7 +510,7 @@ class OpsWebConnectionsDialog(QDialog):
             return
 
         region = self._region.currentText()
-        group = self._group.currentText().strip() or "Ops Web"
+        group = self._group.currentText().strip() or self._cfg.ops_web_group
         d = self._cfg.defaults
 
         if group not in self._cfg.groups:
@@ -538,3 +550,53 @@ class OpsWebConnectionsDialog(QDialog):
                 QMessageBox.warning(self, "DBeaver Update", "\n".join(warnings))
 
         self.accept()
+
+
+class AboutDialog(QDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("About InfaPutty")
+        self.setMinimumWidth(460)
+        self._build_ui()
+
+    def _build_ui(self):
+        import version as _v
+
+        layout = QVBoxLayout(self)
+        layout.setSpacing(12)
+
+        title = QLabel("<b style='font-size:18px;'>InfaPutty</b>")
+        title.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        layout.addWidget(title)
+
+        ver_lbl = QLabel(f"Version <b>{_v.VERSION}</b>")
+        ver_lbl.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        ver_lbl.setStyleSheet("color: #a6adc8;")
+        layout.addWidget(ver_lbl)
+
+        desc = QLabel(
+            "A tabbed PuTTY session manager — embeds live terminal sessions\n"
+            "inside a single window with WinSCP integration."
+        )
+        desc.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        desc.setWordWrap(True)
+        layout.addWidget(desc)
+
+        authors = QLabel("Built by <b>Scott Hayes</b> and <b>Claude</b> (Anthropic)")
+        authors.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        authors.setStyleSheet("color: #cba6f7;")
+        layout.addWidget(authors)
+
+        if _v.CHANGELOG.strip():
+            cl_label = QLabel("<b>Recent changes</b>")
+            cl_label.setStyleSheet("margin-top: 6px;")
+            layout.addWidget(cl_label)
+            cl_body = QLabel(_v.CHANGELOG.strip())
+            cl_body.setWordWrap(True)
+            cl_body.setStyleSheet("color: #cdd6f4; font-size: 11px;")
+            layout.addWidget(cl_body)
+
+        layout.addSpacing(4)
+        btns = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok)
+        btns.accepted.connect(self.accept)
+        layout.addWidget(btns)

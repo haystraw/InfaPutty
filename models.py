@@ -43,6 +43,7 @@ class AppConfig:
     putty_path: str = PUTTY_DEFAULT
     winscp_path: str = WINSCP_DEFAULT
     dbeaver_path: str = DBEAVER_DEFAULT
+    ops_web_group: str = "Ops Web"
     groups: list = field(default_factory=lambda: ["Default"])
     connections: list = field(default_factory=list)
     defaults: ConnectionDefaults = field(default_factory=ConnectionDefaults)
@@ -58,6 +59,7 @@ def load_data() -> AppConfig:
         putty_path=raw.get("putty_path", PUTTY_DEFAULT),
         winscp_path=raw.get("winscp_path", WINSCP_DEFAULT),
         dbeaver_path=raw.get("dbeaver_path", DBEAVER_DEFAULT),
+        ops_web_group=raw.get("ops_web_group", "Ops Web"),
         groups=raw.get("groups", ["Default"]),
         defaults=ConnectionDefaults(**defaults_raw) if defaults_raw else ConnectionDefaults(),
     )
@@ -71,6 +73,7 @@ def save_data(cfg: AppConfig) -> None:
         "putty_path": cfg.putty_path,
         "winscp_path": cfg.winscp_path,
         "dbeaver_path": cfg.dbeaver_path,
+        "ops_web_group": cfg.ops_web_group,
         "groups": cfg.groups,
         "defaults": asdict(cfg.defaults),
         "connections": [asdict(c) for c in cfg.connections],

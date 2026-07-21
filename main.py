@@ -13,7 +13,7 @@ from PySide6.QtCore import Qt, QSize
 from PySide6.QtGui import QPalette, QColor, QAction, QFont, QIcon
 
 from models import Connection, AppConfig, load_data, save_data, delete_password
-from dialogs import ConnectionDialog, ConnectionDefaultsDialog, OpsWebConnectionsDialog, SettingsDialog
+from dialogs import AboutDialog, ConnectionDialog, ConnectionDefaultsDialog, OpsWebConnectionsDialog, SettingsDialog
 from sidebar import Sidebar
 from putty_embed import PuttyWidget
 
@@ -218,6 +218,11 @@ class MainWindow(QMainWindow):
         close_tab_act.triggered.connect(lambda: self._close_tab(self._tabs.currentIndex()))
         session_menu.addAction(close_tab_act)
 
+        help_menu = mb.addMenu("&Help")
+        about_act = QAction("&About InfaPutty…", self)
+        about_act.triggered.connect(self._open_about)
+        help_menu.addAction(about_act)
+
     # ------------------------------------------------------------------ #
     #  Connection CRUD
     # ------------------------------------------------------------------ #
@@ -353,6 +358,9 @@ class MainWindow(QMainWindow):
             if dlg.dbeaver_updated:
                 parts.append(f"{dlg.dbeaver_updated} DBeaver connection(s) updated")
             QMessageBox.information(self, "Ops Web Connections", "Done — " + ", ".join(parts) + ".")
+
+    def _open_about(self):
+        AboutDialog(parent=self).exec()
 
     def _tab_context_menu(self, pos):
         from PySide6.QtWidgets import QMenu
